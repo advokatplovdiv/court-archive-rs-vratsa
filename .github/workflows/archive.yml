@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write     # за да пусне следващото пускане (верига)
 
 concurrency:
   group: archive
@@ -44,3 +45,14 @@ jobs:
           git config user.name "archive-bot"
           git config user.email "archive-bot@users.noreply.github.com"
           python scrape.py
+      - name: Next run (верига)
+        # Ако има съд, който още не е стигнал 2021, пуска следващото пускане веднага.
+        # Разписанието горе остава само резерва (GitHub често пропуска планирани пускания).
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if python -c "import json,glob,sys; sys.exit(0 if any(not json.load(open(f)).get(\"backfill_done\") for f in glob.glob(\"state/*.json\")) else 1)"; then
+            gh workflow run archive.yml --ref main && echo "пуснато следващото"
+          else
+            echo "всички съдилища са готови - веригата спира"
+          fi
